@@ -1,8 +1,8 @@
 # makefun-best-physics-sandbox-game-20261129-0300
 
 [![make.fun competition](https://make.fun/badge/best-physics-sandbox-game-20261129-0300.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
-[![make.fun rank](https://make.fun/badge/shhovi/makefun-best-physics-sandbox-game-20261129-0300/rank.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
-[![make.fun reward](https://make.fun/badge/shhovi/makefun-best-physics-sandbox-game-20261129-0300/reward.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
+[![make.fun rank](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/shhovi/makefun-best-physics-sandbox-game-20261129-0300/rank.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
+[![make.fun reward](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/shhovi/makefun-best-physics-sandbox-game-20261129-0300/reward.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
 
 Part of [make.fun](https://make.fun) — a physics sandbox game built for the
 [best-physics-sandbox-game-20261129-0300](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300) bounty.
