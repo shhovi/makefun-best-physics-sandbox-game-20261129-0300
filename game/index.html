@@ -1,47 +1,48 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gizmo Yard — Physics Sandbox</title>
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gizmo Yard — Physics Sandbox</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header id="topbar">
-  <h1>Gizmo Yard <span>physics sandbox</span></h1>
-  <label>Scene
-    <select id="scene"></select>
-  </label>
-  <label>Challenge
-    <select id="challenge"></select>
-  </label>
-  <button id="play-toggle">❚❚ Pause (build)</button>
-  <button id="gravity">Gravity: Earth</button>
-  <button id="clear">Clear parts</button>
-  <button id="mute">Sound: on</button>
-</header>
-<main id="stage">
-  <nav id="tools" aria-label="Build and spawn tools"></nav>
-  <section id="playfield">
-    <canvas id="game" width="1280" height="720"></canvas>
-    <div id="result" class="hidden">
-      <h2 id="result-title">Done!</h2>
-      <p id="result-stars">★★★</p>
-      <p id="result-detail"></p>
-      <button id="again">Play again</button>
-    </div>
-  </section>
-</main>
-<footer id="hud">
-  <span id="goal">Free play</span>
-  <span id="parts">Parts: 0</span>
-  <span id="wind">Wind: calm</span>
-  <span id="hint"></span>
-</footer>
-<p id="controls">
-  Mouse: use the selected tool · R / wheel: rotate part · Space: pause &amp; build ·
-  A/D: drive carts · ↑/↓: wind · G: gravity · E: blast at cursor · Right-click: erase · C: clear · M: mute
-</p>
-<script type="module" src="src/main.js"></script>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <h1>Gizmo Yard</h1>
+        <p class="tagline">Build it. Launch it. Topple it.</p>
+      </div>
+      <div class="readouts">
+        <span id="scoreLabel">Score 0</span>
+        <span id="modeLabel">Play mode</span>
+      </div>
+    </header>
+
+    <section class="toolbar" aria-label="Parts">
+      <button type="button" data-part="crate">1 Crate</button>
+      <button type="button" data-part="plank">2 Plank</button>
+      <button type="button" data-part="ball">3 Steel ball</button>
+      <button type="button" data-part="balloon">4 Balloon</button>
+      <button type="button" data-part="barrel">5 Boom barrel</button>
+      <button type="button" data-part="cart">6 Cart</button>
+    </section>
+
+    <section class="controls" aria-label="Controls">
+      <button type="button" id="playBtn">Pause</button>
+      <button type="button" id="gravityBtn">Gravity: Earth</button>
+      <button type="button" id="resetBtn">Reset</button>
+      <span class="sep"></span>
+      <button type="button" data-preset="tower">Tower</button>
+      <button type="button" data-preset="bridge">Bridge</button>
+      <button type="button" data-preset="cart">Cart ramp</button>
+    </section>
+
+    <canvas id="yard" width="960" height="540"></canvas>
+
+    <p id="messageLabel" class="message">Build something, then press Play.</p>
+    <p class="help">Pause to build: click the yard to place the selected part. Play to throw parts by dragging. Keys: Space play/pause, 1–6 pick a part, G gravity, R reset. Challenges: Topple the Tower, Stack to the Line, Cart Flight. Boom barrels explode on a hard hit; balloons lift what they touch.</p>
+  </main>
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>

@@ -1,19 +1,11 @@
-// Gizmo Yard sound: tiny WebAudio synth — thuds pitched by impact speed,
-// pops, booms and a success chime. No audio files, no network.
+// Synthesized WebAudio effects — no audio files are loaded.
+// A short filtered noise burst makes thuds and booms; a quick pitch drop
+// makes the balloon pop.
 
 let ctx = null;
-let muted = false;
-let lastThud = 0;
+let lastThudAt = 0;
 
-export function setMuted(value) {
-  muted = value;
-}
-
-export function isMuted() {
-  return muted;
-}
-
-function ensureCtx() {
+function ensureContext() {
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
@@ -23,72 +15,59 @@ function ensureCtx() {
   return ctx;
 }
 
-function tone(freq, dur, type, gain, slideTo) {
-  const ac = ensureCtx();
-  if (!ac || muted) return;
-  const osc = ac.createOscillator();
-  const g = ac.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, ac.currentTime);
-  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, ac.currentTime + dur);
-  g.gain.setValueAtTime(gain, ac.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
-  osc.connect(g).connect(ac.destination);
-  osc.start();
-  osc.stop(ac.currentTime + dur);
-}
-
-function noiseBurst(dur, gain, lowpass) {
-  const ac = ensureCtx();
-  if (!ac || muted) return;
-  const len = Math.floor(ac.sampleRate * dur);
-  const buffer = ac.createBuffer(1, len, ac.sampleRate);
+function noiseBurst(duration, filterFreq, gainValue, type = 'lowpass') {
+  const ac = ensureContext();
+  if (!ac) return;
+  const now = ac.currentTime;
+  const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * duration), ac.sampleRate);
   const data = buffer.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
   const src = ac.createBufferSource();
   src.buffer = buffer;
   const filter = ac.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.value = lowpass;
-  const g = ac.createGain();
-  g.gain.setValueAtTime(gain, ac.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
-  src.connect(filter).connect(g).connect(ac.destination);
-  src.start();
+  filter.type = type;
+  filter.frequency.value = filterFreq;
+  const gain = ac.createGain();
+  gain.gain.setValueAtTime(gainValue, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  src.connect(filter).connect(gain).connect(ac.destination);
+  src.start(now);
 }
 
-export function playImpact(speed, kind) {
+export function playThud(strength = 0.5) {
   const now = performance.now();
-  if (now - lastThud < 45) return;
-  lastThud = now;
-  const strength = Math.min(1, speed / 900);
-  if (kind === 'ball' || kind === 'balloon') {
-    tone(240 + strength * 160, 0.09, 'sine', 0.10 + strength * 0.14, 130);
-  } else if (kind === 'steel') {
-    tone(620, 0.14, 'triangle', 0.08 + strength * 0.12, 300);
-    noiseBurst(0.05, 0.05 * strength, 4000);
-  } else {
-    noiseBurst(0.09, 0.06 + strength * 0.2, 700 + strength * 500);
-    tone(85, 0.1, 'sine', 0.05 + strength * 0.12, 50);
-  }
+  if (now - lastThudAt < 70) return;
+  lastThudAt = now;
+  noiseBurst(0.12, 240 + strength * 300, Math.min(0.5, 0.12 + strength * 0.35));
 }
 
 export function playPop() {
-  tone(520, 0.08, 'square', 0.10, 90);
-  noiseBurst(0.06, 0.10, 3000);
+  const ac = ensureContext();
+  if (!ac) return;
+  const now = ac.currentTime;
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(720, now);
+  osc.frequency.exponentialRampToValueAtTime(140, now + 0.09);
+  gain.gain.setValueAtTime(0.32, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+  osc.connect(gain).connect(ac.destination);
+  osc.start(now);
+  osc.stop(now + 0.11);
+  noiseBurst(0.06, 2600, 0.14, 'highpass');
 }
 
 export function playBoom() {
-  noiseBurst(0.55, 0.5, 420);
-  tone(60, 0.5, 'sine', 0.4, 32);
+  noiseBurst(0.55, 130, 0.65);
+  noiseBurst(0.3, 700, 0.3);
 }
 
 export function playPlace() {
-  tone(330, 0.06, 'triangle', 0.08, 220);
+  noiseBurst(0.07, 500, 0.16);
 }
 
-export function playSuccess() {
-  tone(523, 0.14, 'triangle', 0.14);
-  setTimeout(() => tone(659, 0.14, 'triangle', 0.14), 110);
-  setTimeout(() => tone(784, 0.22, 'triangle', 0.16), 220);
+// Called from the first user gesture so the browser allows sound.
+export function unlockAudio() {
+  ensureContext();
 }

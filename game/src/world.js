@@ -1,228 +1,207 @@
-// Gizmo Yard world: scene builders, part spawning, challenge tracking.
-// A scene is statics (ground, ramps, platforms) plus dynamic parts and
-// the ropes and pins that tie them together.
+// World construction: part spawning, the yard, presets, and shot scenes.
+// Shot scenes (?shot=cover|build|flight|result&seed=1) are deterministic so
+// screenshots always show the same composed moment.
 
-import { WORLD } from './config.js';
-import { makeBody, makeConstraint } from './physics.js';
+import { WORLD, GRAVITY_MODES } from './config.js';
+import { makeBox, makeCircle, makeStaticBox, stepWorld } from './physics.js';
 
-export function makeWorld() {
-  return {
+export function createWorld() {
+  const world = {
     bodies: [],
     constraints: [],
-    gravity: WORLD.gravity.earth,
-    gravityName: 'earth',
-    wind: 0,
-    drive: 0,
-    mouseSpring: null,
+    effects: [],
+    gravityIndex: 0,
+    gravity: GRAVITY_MODES[0].g,
+    playing: true,
+    selectedPart: 'crate',
+    ghost: null,
+    challenge: 'topple',
+    score: 0,
+    best: 0,
+    message: 'Build something, then press Play.',
+    towerIds: [],
+    cartId: null,
     time: 0,
-    challenge: null,
-    challengeState: null,
-    result: null,
-    sceneName: 'castle',
   };
+  addYard(world);
+  return world;
 }
 
-function add(world, body) {
-  world.bodies.push(body);
+function addYard(world) {
+  // Main ground slab plus a raised ramp on the right side of the yard.
+  world.bodies.push(makeStaticBox(WORLD.width / 2, WORLD.groundY + 24, WORLD.width + 80, 48, 0, 'ground'));
+  const ramp = makeStaticBox(700, 438, 300, 22, -0.32, 'ramp');
+  world.bodies.push(ramp);
+  world.bodies.push(makeStaticBox(120, 300, 140, 16, 0, 'platform'));
+  // A gap marker platform pair used by the bridge preset.
+  world.bodies.push(makeStaticBox(330, 470, 90, 14, 0, 'platform'));
+  world.bodies.push(makeStaticBox(520, 470, 90, 14, 0, 'platform'));
+}
+
+export function spawnPart(world, partId, x, y) {
+  let body = null;
+  if (partId === 'crate') body = makeBox(x, y, 46, 46, 'wood', 'crate');
+  else if (partId === 'plank') body = makeBox(x, y, 150, 18, 'wood', 'plank');
+  else if (partId === 'ball') body = makeCircle(x, y, 24, 'steel', 'ball');
+  else if (partId === 'balloon') body = makeCircle(x, y, 27, 'balloon', 'balloon');
+  else if (partId === 'barrel') body = makeBox(x, y, 40, 54, 'barrel', 'barrel');
+  else if (partId === 'cart') body = makeCart(world, x, y);
+  if (body) world.bodies.push(body);
   return body;
 }
 
-function ground(world) {
-  add(world, makeBody('stone', WORLD.width / 2, WORLD.groundY + 36, {
-    isStatic: true, w: WORLD.width + 400, h: 72, tag: 'ground',
-  }));
-  add(world, makeBody('stone', -14, WORLD.height / 2, { isStatic: true, w: 28, h: WORLD.height * 2, tag: 'wall' }));
-  add(world, makeBody('stone', WORLD.width + 14, WORLD.height / 2, { isStatic: true, w: 28, h: WORLD.height * 2, tag: 'wall' }));
+export function makeCart(world, x, y) {
+  const cart = makeBox(x, y, 74, 30, 'steel', 'cart');
+  world.cartId = cart.id;
+  // Wheels are small circles pinned to the cart body for a simple rolling feel.
+  const w1 = makeCircle(x - 24, y + 22, 13, 'rubber', 'wheel');
+  const w2 = makeCircle(x + 24, y + 22, 13, 'rubber', 'wheel');
+  world.bodies.push(w1, w2);
+  world.constraints.push({ type: 'pin', a: cart, b: w1, length: 33 });
+  world.constraints.push({ type: 'pin', a: cart, b: w2, length: 33 });
+  return cart;
 }
 
-function crate(world, x, y, opts = {}) {
-  return add(world, makeBody('crate', x, y, { w: 46, h: 46, ...opts }));
-}
-
-function stoneBlock(world, x, y, opts = {}) {
-  return add(world, makeBody('stone', x, y, { w: 52, h: 40, ...opts }));
-}
-
-export function spawnCart(world, x, y) {
-  const chassis = add(world, makeBody('chassis', x, y, { w: 108, h: 26, tag: 'cart' }));
-  const wheelL = add(world, makeBody('wheel', x - 38, y + 24, { r: 17, motor: true, tag: 'cart' }));
-  const wheelR = add(world, makeBody('wheel', x + 38, y + 24, { r: 17, motor: true, tag: 'cart' }));
-  world.constraints.push(makeConstraint('pin', chassis, wheelL, -38, 12, 0, 0));
-  world.constraints.push(makeConstraint('pin', chassis, wheelR, 38, 12, 0, 0));
-  return chassis;
-}
-
-export function spawnPart(world, kind, x, y, angle = 0) {
-  if (kind === 'cart') return spawnCart(world, x, y);
-  const sizes = {
-    crate: { w: 46, h: 46 },
-    plank: { w: 150, h: 18 },
-    ball: { r: 21 },
-    steel: { r: 26 },
-    wheel: { r: 20, motor: true },
-    barrel: { w: 36, h: 50 },
-    balloon: { r: 24 },
-  };
-  return add(world, makeBody(kind, x, y, { ...sizes[kind], angle }));
-}
-
-// ---- scenes --------------------------------------------------------------
-
-function buildCastle(world) {
-  ground(world);
-  const baseX = 880, g = WORLD.groundY;
-  // Two stone feet, crate walls, a plank roof and the golden crown crate.
-  stoneBlock(world, baseX - 90, g - 20);
-  stoneBlock(world, baseX + 90, g - 20);
-  for (let row = 0; row < 4; row++) {
-    crate(world, baseX - 90, g - 63 - row * 47);
-    crate(world, baseX + 90, g - 63 - row * 47);
+export function addTower(world, baseX = 470, levels = 5) {
+  world.towerIds = [];
+  for (let i = 0; i < levels; i++) {
+    const crate = makeBox(baseX, WORLD.groundY - 23 - i * 47, 46, 46, 'wood', 'crate');
+    world.bodies.push(crate);
+    world.towerIds.push(crate.id);
   }
-  add(world, makeBody('plank', baseX, g - 236, { w: 250, h: 18 }));
-  crate(world, baseX - 40, g - 268);
-  crate(world, baseX + 40, g - 268);
-  const crown = crate(world, baseX, g - 314, { tag: 'crown' });
-  add(world, makeBody('ball', baseX - 40, g - 310, { r: 19 }));
-  add(world, makeBody('ball', baseX + 40, g - 310, { r: 19 }));
-  // A barrel tucked inside and ammunition on the left.
-  add(world, makeBody('barrel', baseX, g - 25, { w: 36, h: 50 }));
-  add(world, makeBody('steel', 210, g - 27, { r: 26 }));
-  add(world, makeBody('steel', 280, g - 27, { r: 26 }));
-  crate(world, 150, g - 23);
-  crate(world, 150, g - 70);
-  add(world, makeBody('plank', 360, g - 60, { w: 190, h: 16, angle: -0.42, isStatic: true, tag: 'ramp' }));
-  spawnCart(world, 120, g - 60);
-  return crown;
+  const cap = makeCircle(baseX, WORLD.groundY - 23 - levels * 47 - 16, 20, 'steel', 'ball');
+  world.bodies.push(cap);
+  world.towerIds.push(cap.id);
+  return world.towerIds;
 }
 
-function buildRampYard(world) {
-  ground(world);
-  const g = WORLD.groundY;
-  // A long static launch ramp with a lip, then open ground with distance
-  // markers and a landing pad far right.
-  add(world, makeBody('plank', 300, g - 78, { w: 430, h: 18, angle: 0.30, isStatic: true, tag: 'ramp' }));
-  add(world, makeBody('plank', 505, g - 128, { w: 90, h: 16, angle: -0.55, isStatic: true, tag: 'ramp' }));
-  stoneBlock(world, 170, g - 20);
-  stoneBlock(world, 170, g - 61);
-  crate(world, 1080, g - 23);
-  crate(world, 1130, g - 23);
-  crate(world, 1105, g - 70);
-  add(world, makeBody('ball', 980, g - 21, { r: 21 }));
-  add(world, makeBody('barrel', 760, g - 25, { w: 36, h: 50 }));
-  spawnCart(world, 150, g - 150);
+export function addBridge(world) {
+  const plank = makeBox(425, 455, 210, 16, 'wood', 'plank');
+  world.bodies.push(plank);
+  const ball = makeCircle(360, 420, 22, 'steel', 'ball');
+  world.bodies.push(ball);
+  return plank;
 }
 
-function buildBridge(world) {
-  ground(world);
-  const g = WORLD.groundY;
-  // Two stone piers with a gap, a rope-and-plank bridge sagging between.
-  stoneBlock(world, 300, g - 20); stoneBlock(world, 300, g - 61); stoneBlock(world, 300, g - 102);
-  stoneBlock(world, 980, g - 20); stoneBlock(world, 980, g - 61); stoneBlock(world, 980, g - 102);
-  const planks = [];
-  for (let i = 0; i < 7; i++) {
-    const x = 368 + i * 90;
-    const sag = Math.sin((i / 6) * Math.PI) * 26;
-    planks.push(add(world, makeBody('plank', x, g - 128 + sag, { w: 86, h: 14 })));
-  }
-  const pierL = world.bodies.find((b) => b.x === 300 && b.y === g - 102);
-  const pierR = world.bodies.find((b) => b.x === 980 && b.y === g - 102);
-  world.constraints.push(makeConstraint('rope', pierL, planks[0], 20, -16, -40, 0));
-  world.constraints.push(makeConstraint('rope', pierR, planks[6], -20, -16, 40, 0));
-  for (let i = 0; i < 6; i++) {
-    world.constraints.push(makeConstraint('rope', planks[i], planks[i + 1], 40, 0, -40, 0));
-  }
-  add(world, makeBody('ball', 240, g - 150, { r: 21, vx: 120 }));
-  crate(world, 1060, g - 23);
-  add(world, makeBody('balloon', 1120, g - 140, { r: 24 }));
-  const liftCrate = crate(world, 1120, g - 60);
-  const balloon = world.bodies[world.bodies.length - 2];
-  world.constraints.push(makeConstraint('rope', balloon, liftCrate, 0, 20, 0, -23));
-  spawnCart(world, 180, g - 60);
+export function addCartOnRamp(world) {
+  const cart = spawnPart(world, 'cart', 600, 392);
+  cart.angle = -0.32;
+  cart.vx = 60;
+  return cart;
 }
 
-function buildYard(world) {
-  ground(world);
-  const g = WORLD.groundY;
-  crate(world, 220, g - 23);
-  crate(world, 270, g - 23);
-  add(world, makeBody('ball', 340, g - 21, { r: 21 }));
-  add(world, makeBody('plank', 420, g - 9, { w: 150, h: 18 }));
+export function presetTower(world) {
+  resetDynamic(world);
+  addTower(world, 470, 5);
+  spawnPart(world, 'barrel', 330, WORLD.groundY - 27);
+  spawnPart(world, 'balloon', 360, 300);
+  spawnPart(world, 'plank', 180, WORLD.groundY - 9);
+  world.challenge = 'topple';
+  world.message = 'Topple the Tower: knock every crate down.';
 }
 
-const BUILDERS = { castle: buildCastle, ramp: buildRampYard, bridge: buildBridge, yard: buildYard };
+export function presetBridge(world) {
+  resetDynamic(world);
+  addBridge(world);
+  spawnPart(world, 'crate', 300, 430);
+  spawnPart(world, 'balloon', 620, 330);
+  world.challenge = 'stack';
+  world.message = 'Bridge built. Stack parts past the dashed line.';
+}
 
-export function loadScene(world, sceneId) {
-  world.bodies = [];
+export function presetCart(world) {
+  resetDynamic(world);
+  addCartOnRamp(world);
+  addTower(world, 150, 3);
+  world.challenge = 'flight';
+  world.message = 'Cart Flight: send the cart as far as you can.';
+}
+
+export function resetDynamic(world) {
+  world.bodies = world.bodies.filter((b) => b.isStatic);
   world.constraints = [];
-  world.mouseSpring = null;
+  world.effects = [];
+  world.towerIds = [];
+  world.cartId = null;
+  world.score = 0;
   world.time = 0;
-  world.result = null;
-  world.sceneName = sceneId;
-  (BUILDERS[sceneId] || buildYard)(world);
 }
 
-// ---- challenges ----------------------------------------------------------
-
-export function startChallenge(world, challenge) {
-  world.challenge = challenge;
-  world.challengeState = { holdTime: 0, best: 0, startTime: world.time, done: false };
-  loadScene(world, challenge.scene);
-  world.challengeState.startTime = 0;
+export function cycleGravity(world) {
+  world.gravityIndex = (world.gravityIndex + 1) % GRAVITY_MODES.length;
+  world.gravity = GRAVITY_MODES[world.gravityIndex].g;
+  return GRAVITY_MODES[world.gravityIndex];
 }
 
-export function updateChallenge(world, dt) {
-  const ch = world.challenge;
-  if (!ch || world.result) return;
-  const st = world.challengeState;
-  const g = WORLD.groundY;
-  if (ch.id === 'topple') {
-    const crown = world.bodies.find((b) => b.tag === 'crown');
-    if (!crown || crown.y > g - 40) {
-      const seconds = world.time - st.startTime;
-      const stars = seconds < 25 ? 3 : seconds < 50 ? 2 : 1;
-      world.result = { title: 'Tower toppled!', stars, detail: `Crown down in ${seconds.toFixed(1)} s` };
-    }
-  } else if (ch.id === 'stack') {
-    const lineY = g - 300;
-    let highest = g;
-    for (const b of world.bodies) {
-      if (b.isStatic) continue;
-      const top = b.y - (b.shape === 'circle' ? b.r : b.h / 2);
-      if (top < highest) highest = top;
-    }
-    if (highest < lineY) {
-      st.holdTime += dt;
-      if (st.holdTime >= 3) {
-        world.result = { title: 'Stack held!', stars: 3, detail: 'Your tower cleared the line for 3 s' };
-      }
-    } else {
-      st.holdTime = Math.max(0, st.holdTime - dt * 2);
-    }
-    st.best = Math.max(st.best, Math.round((g - highest) / 10));
-  } else if (ch.id === 'flight') {
-    const cart = world.bodies.find((b) => b.tag === 'cart' && b.kind === 'chassis');
+function seededRand(seed) {
+  let s = seed * 2654435761 % 4294967296;
+  return () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+}
+
+export function applyShot(world, shot, seed = 1) {
+  const rand = seededRand(seed);
+  world.playing = true;
+  // Shot scenes hold their composed moment so screenshots are deterministic.
+  world.hold = false;
+  if (shot === 'cover') {
+    presetTower(world);
+    spawnPart(world, 'ball', 120, 262);
+    spawnPart(world, 'crate', 620, WORLD.groundY - 23);
+    world.message = 'Gizmo Yard — build, launch, topple!';
+    settle(world, 6);
+    world.hold = true;
+  } else if (shot === 'build') {
+    resetDynamic(world);
+    world.playing = false;
+    addTower(world, 430, 3);
+    spawnPart(world, 'plank', 620, 430);
+    spawnPart(world, 'balloon', 760, 300);
+    world.selectedPart = 'crate';
+    world.ghost = { part: 'crate', x: 600, y: 300, w: 46, h: 46 };
+    world.message = 'Build mode: click the yard to place a crate.';
+    world.challenge = 'stack';
+  } else if (shot === 'flight') {
+    presetCart(world);
+    const cart = world.bodies.find((b) => b.id === world.cartId);
+    if (cart) { cart.vx = 420; cart.vy = -120; }
+    const ball = spawnPart(world, 'ball', 700, 250);
+    ball.vx = 200; ball.vy = -60;
+    world.message = 'Cart Flight in progress…';
+    settle(world, 20);
+    // Stage the launch moment: cart just off the ramp lip, wheels trailing.
     if (cart) {
-      const metres = Math.max(0, Math.round((cart.x - 540) / 10));
-      st.best = Math.max(st.best, metres);
-      const settled = Math.abs(cart.vx) < 25 && Math.abs(cart.vy) < 25 && world.time > 4;
-      if (settled && st.best > 0) {
-        const stars = st.best >= 40 ? 3 : st.best >= 25 ? 2 : 1;
-        world.result = { title: st.best >= 40 ? 'Flight cleared!' : 'Cart landed', stars, detail: `Best distance ${st.best} m` };
-      }
+      cart.x = 806; cart.y = 318; cart.angle = -0.18; cart.vx = 240; cart.vy = -90;
+      const wheels = world.bodies.filter((b) => b.kind === 'wheel');
+      if (wheels[0]) { wheels[0].x = 784; wheels[0].y = 342; }
+      if (wheels[1]) { wheels[1].x = 830; wheels[1].y = 334; }
     }
+    world.hold = true;
+  } else if (shot === 'result') {
+    resetDynamic(world);
+    // A toppled tower: crates scattered at rest, homes kept at tower spots
+    // so the Topple score counts every fallen crate.
+    const spots = [[400, 0.4], [452, -0.2], [505, 0.9], [555, 0.1], [350, -0.7]];
+    spots.forEach(([x, a], i) => {
+      const c = makeBox(x + rand() * 8, WORLD.groundY - 24, 46, 46, 'wood', 'crate', a);
+      c.homeX = 470;
+      c.homeY = WORLD.groundY - 23 - i * 47;
+      world.bodies.push(c);
+      world.towerIds.push(c.id);
+    });
+    spawnPart(world, 'ball', 610, WORLD.groundY - 24);
+    spawnPart(world, 'balloon', 260, 240);
+    world.challenge = 'topple';
+    world.message = 'Challenge complete! Tower toppled — 480 pts.';
+    settle(world, 40);
+    world.score = 480;
+    world.best = 480;
+    world.hold = true;
   }
 }
 
-export function challengeProgress(world) {
-  const ch = world.challenge;
-  if (!ch) return null;
-  const st = world.challengeState;
-  if (ch.id === 'topple') {
-    const crown = world.bodies.find((b) => b.tag === 'crown');
-    return crown ? `Crown height ${Math.max(0, Math.round((WORLD.groundY - crown.y) / 10))} m` : 'Crown down!';
-  }
-  if (ch.id === 'stack') {
-    return `Height ${st.best} m · hold ${st.holdTime.toFixed(1)} / 3.0 s`;
-  }
-  return `Best flight ${st.best} m / 40 m`;
+// Pre-step a shot scene so screenshots capture a settled, readable moment.
+function settle(world, steps) {
+  const events = [];
+  for (let i = 0; i < steps; i++) stepWorld(world, 1 / 60, events);
+  events.length = 0;
 }

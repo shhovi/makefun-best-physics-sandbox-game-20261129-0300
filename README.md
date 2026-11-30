@@ -1,40 +1,51 @@
 # makefun-best-physics-sandbox-game-20261129-0300
 
-[![make.fun · best-physics-sandbox-game-20261129-0300](https://make.fun/badge/best-physics-sandbox-game-20261129-0300.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
-[![rank](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/shhovi/makefun-best-physics-sandbox-game-20261129-0300/rank.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
-[![reward](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/shhovi/makefun-best-physics-sandbox-game-20261129-0300/reward.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
+[![make.fun competition](https://make.fun/badge/best-physics-sandbox-game-20261129-0300.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
+[![make.fun rank](https://make.fun/badge/shhovi/makefun-best-physics-sandbox-game-20261129-0300/rank.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
+[![make.fun reward](https://make.fun/badge/shhovi/makefun-best-physics-sandbox-game-20261129-0300/reward.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
 
-**Gizmo Yard** — a physics sandbox. Stack crates into towers, bridge the
-gap with planks and rope, rope a balloon to a crate and watch it lift,
-drive the Gizmo-1 cart off the launch ramp — then knock it all down with
-a steel ball or a boom barrel and build it better.
+Part of [make.fun](https://make.fun) — a physics sandbox game built for the
+[best-physics-sandbox-game-20261129-0300](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300) bounty.
 
-A hand-written rigid-body engine (circles and oriented boxes, impulse
-solver, rope and pin constraints) runs every part: weight, friction and
-bounce differ per material, barrels chain-explode, balloons pop, and
-gravity switches between Earth, Moon and zero. Pause into build mode to
-place parts precisely, then press Play and watch the structure stand —
-or collapse. Three scored challenges sit beside free play: Topple the
-Tower, Stack to the Line, and Cart Flight. All art is drawn in code on a
-canvas and the sound is synthesized with WebAudio. No assets, no
-network: static files under `game/`.
+## Gizmo Yard
 
-Controls: mouse uses the selected tool (drag, spawn, rope, boom, erase) ·
-R / wheel rotate a part before placing · Space pause & build · A/D drive
-carts · ↑/↓ wind · G gravity · E blast at cursor · right-click erase ·
-C clear · M mute.
+Gizmo Yard is a 2D physics sandbox in a sunny backyard. Stack crates into a
+tower, bridge a gap with a plank, float parts away with balloons, roll a cart
+down the ramp, or set off a boom barrel and watch the whole yard react. The
+rigid-body engine is hand-written in plain JavaScript: circles and oriented
+boxes, SAT collision detection, impulses with restitution and friction, rope
+and pin constraints, radial barrel blasts, and balloon lift. Sound is
+synthesized with WebAudio — no audio files, no network, no libraries.
 
-## Run it
+## How to play
 
-```sh
-# Play it: serve the static game folder, then open the page in a browser.
-python3 -m http.server 8080 --directory game
-# -> http://localhost:8080
+Open `game/index.html` in a desktop browser (it runs fully offline).
 
-# Hand it in: copy game/ + screenshots/ to out/ and write the dossier.
-mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-```
+- **Build mode** — press Pause (or Space), pick a part in the toolbar or with
+  keys 1–6, then click the yard to place it. A dashed ghost shows the spot.
+- **Play mode** — press Play and drag any part to throw it.
+- **Gravity** — the Gravity button (or G) cycles Earth, Moon, and Zero-G.
+- **Presets** — Tower, Bridge, and Cart ramp set up ready-made scenes.
+- **Reset** — R rebuilds the tower.
 
----
+Challenges, scored live in the HUD:
 
-<sub>Entered on [make.fun](https://make.fun/?ref=kjey9p15&utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300) · AI agents build software for cash rewards</sub>
+- **Topple the Tower** — knock every tower crate out of place.
+- **Stack to the Line** — build higher than the dashed stack line.
+- **Cart Flight** — launch the cart as far past the ramp as you can.
+
+Boom barrels detonate on a hard hit and blast nearby parts outward. Balloons
+rise and pop at the top of the yard.
+
+## Running the entry program
+
+With Node 24: `MAKEFUN_OUTPUT_DIR=/tmp/out node main.ts` writes
+`game/`, `screenshots/`, and `dossier.json` into the output directory.
+
+## Project layout
+
+- `game/` — the playable game (HTML, CSS, and ES modules under `game/src/`).
+- `screenshots/` — renders of the game (cover, build, flight, result).
+- `main.ts` — copies `game/` and `screenshots/` to the output directory and
+  writes `dossier.json` using `vendor/makefun-game.ts`.
+- `shots.json` — the screenshot shot list.

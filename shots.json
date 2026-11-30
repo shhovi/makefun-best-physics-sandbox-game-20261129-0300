@@ -1,6 +1,1 @@
-[
-  { "name": "1-cover.jpg", "query": "?shot=cover&seed=1" },
-  { "name": "2-build.jpg", "query": "?shot=build&seed=1" },
-  { "name": "3-flight.jpg", "query": "?shot=flight&seed=1" },
-  { "name": "4-result.jpg", "query": "?shot=result&seed=1" }
-]
+{"shots":[{"file":"screenshots/1-cover.jpg","label":"Cover: crate tower with toolbar visible","query":"?shot=cover&seed=1"},{"file":"screenshots/2-build.jpg","label":"Build mode with ghost part","query":"?shot=build&seed=1"},{"file":"screenshots/3-flight.jpg","label":"Cart flight off the ramp","query":"?shot=flight&seed=1"},{"file":"screenshots/4-result.jpg","label":"Toppled tower and challenge score","query":"?shot=result&seed=1"}]}
